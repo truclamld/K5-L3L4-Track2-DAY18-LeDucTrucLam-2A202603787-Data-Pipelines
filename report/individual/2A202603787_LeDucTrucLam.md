@@ -4,16 +4,19 @@
 
 ## 1. Thông tin
 
-- Họ và tên:
-- MSSV:
-- Lớp:
-- Repo bài nộp:
+- Họ và tên: Lê Đức Trúc Lâm
+- MSSV: 2A202603787
+- Lớp: L3L4 - Track 2
+- Repo bài nộp: https://github.com/truclamld/K5-L3L4-Track2-DAY18-LeDucTrucLam-2A202603787-Data-Pipelines
 - Commit được nộp:
-- Python, hệ điều hành và phiên bản dependency thực tế:
+- Python, hệ điều hành và phiên bản dependency thực tế: Python 3.13.9, macOS, pytest 8.4.2
 
 ## 2. Tóm tắt cách làm
 
 Mô tả luồng CDC → outbox → sink, bốn lượt đối chứng crash/replay và các checkpoint đã hoàn thành của Lab 18. Nêu giới hạn mô phỏng SQLite/Kafka/WAL cục bộ.
+
+Trong CDC, các quy trình thay đổi nội dung dữ liệu được ghi lại đầy đủ, ví dụ như tình trạng hàng hoá trong dữ liệu hàng hoá thô có sẵn. Ở outbox, các dữ liệu được ghi trong 1 transaction database nhằm đảm bảo quá trình insert dữ liệu được ổn định trước khi commit và khả năng rollback nếu xảy ra lỗi. Các sự kiện trong outbox được định tuyến bằng aggregate ID, 1 ID gom toàn bộ các sự kiện của 1 shipment ID.
+
 
 ## 3. Kết quả và bằng chứng
 
@@ -23,9 +26,17 @@ Dẫn đến code `../../lab/src/template.py` và log đã tạo trong `../../la
 
 Ghi hành vi quan sát được, lệnh kiểm tra, commit và đường dẫn log. Giải thích bằng kết quả của bạn: Batch không thấy LX-DEL-001 và DELIVERY_FAILED; CDC có delete, tombstone và đủ trạng thái trung gian.
 
+**Commit:** 1f659dfa20571a67080646af064b28e39fa23ac1
+
+Night Batch chỉ nhận thấy được kết quả cuối cùng của dữ liệu sau khi sửa đổi (COD_COLLECTED), không nhìn được các dữ liệu sửa đổi trước đó (như IN_TRANSIT, DELIVERY_FAILED). Batch cũng không ghi nhận dữ liệu LX-DEL-001 đã xoá do dữ liệu này không còn tồn tại trong batch.
+
+Trong khi đó CDC log nhìn thấy được lịch sử thay đổi của dữ liệu trên (vd từ DELIVERY_FAILED thành COD_COLLECTED) và nhìn thấy cả dữ liệu đã delete dù dữ liệu không còn tồn tại trong database. Tombstone là những dữ liệu đã bị xoá hoàn toàn khỏi database, khác với xoá bình thường là đánh dấu "d" vào dữ liệu.
+
 ### M2 — Transactional Outbox
 
 Ghi hành vi quan sát được, lệnh kiểm tra, commit và đường dẫn log. Giải thích bằng kết quả của bạn: Ghi thành công có cả hai bảng; khi lỗi cả hai bảng rỗng; routing đúng topic, key và headers.
+
+
 
 ### M3 — Crash-and-Replay Proof
 
@@ -41,7 +52,7 @@ Ghi hành vi quan sát được, lệnh kiểm tra, commit và đường dẫn l
 
 ### Tham khảo Docker/dbt (tùy chọn, không cộng điểm)
 
-Nếu đọc phần tham khảo, giải thích publication, replication slot, Outbox Event Router và dbt đối chiếu với engine của Lab 18. Không cần nộp log pytest stretch; nếu bỏ qua, ghi rõ.
+Không thực hiện
 
 ## 4. Quyết định kỹ thuật
 
@@ -53,7 +64,9 @@ Ghi lỗi thực tế, cách tái hiện, sửa đổi và kiểm tra lại.
 
 ## 6. Tự đánh giá và sử dụng AI
 
-Đối chiếu từng CP với docs/RUBRIC.md, nêu phần chưa đạt. Ghi công cụ AI, mục đích sử dụng và việc bạn đã tự kiểm chứng.
+Hoàn thành tất cả các checkpoint theo rubric, điểm có thể thấp hơn mức tối đa do lỗi câu từ diễn đạt trong báo cáo.
+
+Sử dụng công cụ Codex nhằm mục đích tra soát độ chính xác (khớp với CP) và cách trình bày các đoạn code trong `template.py` được viết bằng tay (không dùng AI viết code hộ), hoặc giải đáp những chỗ không hiểu ở Milestone 5 phần so sánh các trường.
 
 ## 7. Tài liệu tham khảo
 
