@@ -336,22 +336,34 @@ def run_slot_hygiene_drill(
     wal_alert_threshold_bytes: int = 32768,
     noise_writes: int = 12,
 ) -> Dict[str, Any]:
-    """TODO 6: Simulate stopped connector -> WAL retention alert -> recovery via heartbeat & drop slot.
 
-    Steps:
-        1. Create SourceDatabase and replication slot "logix_cod_slot" at LSN 0.
-        2. Pause connector (`pause_connector`), then generate non-CDC WAL load (`write_noise_events`).
-        3. Measure `lag_while_paused_bytes` and check `alert_triggered = lag_while_paused_bytes > wal_alert_threshold_bytes`.
-        4. Recovery A (Heartbeat): `resume_connector` -> `emit_heartbeat` -> measure `lag_after_heartbeat_bytes`.
-        5. Recovery B (Long-term stop): `drop_replication_slot` -> `reclaim_wal` -> measure `retained_wal_after_drop_bytes`.
-    """
-    # TODO 6: Replace placeholder with Slot Hygiene drill implementation.
-    _ = (wal_alert_threshold_bytes, noise_writes)
+    # 1. Create SourceDatabase and replication slot "logix_cod_slot" at LSN 0.
+    db = SourceDatabase()
+    db.create_replication_slot("logix_cod_slot", start_lsn=0)
+
+    # 2. Pause connector (`pause_connector`), then generate non-CDC WAL load (`write_noise_events`).
+    db.pause_connector("logix_cod_slot")
+    db.write_noise_events(count=noise_writes, bytes_each=4096)
+
+    # 3. Measure `lag_while_paused_bytes` and check `alert_triggered = lag_while_paused_bytes > wal_alert_threshold_bytes`.
+    lag_paused = db.get_slot_lag_bytes("logix_cod_slot")
+    alert_triggered = lag_paused > wal_alert_threshold_bytes
+
+    # 4. Recovery A (Heartbeat): `resume_connector` -> `emit_heartbeat` -> measure `lag_after_heartbeat_bytes`.
+    db.resume_connector("logix_cod_slot")
+    db.emit_heartbeat("logix_cod_slot")
+    lag_after_heartbeat_bytes = db.get_slot_lag_bytes("logix_cod_slot") #expected 0
+
+    # 5. Recovery B (Long-term stop): `drop_replication_slot` -> `reclaim_wal` -> measure `retained_wal_after_drop_bytes`.
+    db.drop_replication_slot("logix_cod_slot")
+    db.reclaim_wal()
+    retained_after_drop = db.total_retained_wal_bytes() #expected 0
+
     return {
-        "lag_while_paused_bytes": 0,
-        "alert_triggered": False,
-        "lag_after_heartbeat_bytes": -1,
-        "retained_wal_after_drop_bytes": -1,
+        "lag_while_paused_bytes": lag_paused,
+        "alert_triggered": alert_triggered,
+        "lag_after_heartbeat_bytes": lag_after_heartbeat_bytes,
+        "retained_wal_after_drop_bytes": retained_after_drop,
     }
 
 
@@ -378,13 +390,41 @@ def check_schema_evolution_backward(
         - breaking_fields: List[str]
         - reasons: List[str]
     """
+
+
+    compatible = False
+    registered_version = None
+    breaking_fields = []
+    reasons = []
+
+    prev_schema = registry.get_latest_schema(subject)
+    if prev_schema is None:
+        ver = registry.register_raw(subject, candidate_schema)
+        registered_version = 1
+        compatible = True
+    else:
+        prev_fields = {field["name"]: field for field in prev_schema["fields"]}
+        candidate_fields = {field["name"]: field for field in candidate_schema["fields"]}
+
+        for field in candidate_fields:
+            #Unrequired
+            if field["name"] not in prev_fields and field.get("required", False) and "default" not in field:
+                breaking_fields.append(field["name"])
+
+            #Type mismatch in old and new fields
+            if field["name"] in prev_fields and field.get("type") != prev_fields["name"].get("type"):
+                breaking_fields.append(field["name"])
+
+
+
+
     # TODO 7: Implement BACKWARD compatibility check.
     _ = (registry, subject, candidate_schema)
     return {
-        "compatible": False,
-        "registered_version": None,
-        "breaking_fields": [],
-        "reasons": ["Not implemented yet"],
+        "compatible": compatible,
+        "registered_version": registered_version,
+        "breaking_fields": breaking_fields,
+        "reasons": reasons,
     }
 
 
