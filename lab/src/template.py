@@ -48,21 +48,72 @@ def run_delete_visibility_drill(
         - tombstone_events: List[Dict[str, Any]]  (events with key == delete_shipment_id and value is None)
         - cdc_hop_statuses: List[str]  (ordered statuses captured in WAL for hop_shipment_id)
     """
-    # TODO 1: Implement Milestone 1 using SourceDatabase:
     # 1. Load seed shipments from seed_path (default: RAW_DATA_DIR / "logix_shipments_seed.json")
     # 2. Create replication slot "logix_m1_slot" at start_lsn=0
     # 3. Insert all seed shipments
     # 4. Update hop_shipment_id: IN_TRANSIT -> DELIVERY_FAILED -> COD_COLLECTED
     # 5. Hard-delete delete_shipment_id
     # 6. Compare extract_nightly_batch() vs. read_cdc_events("logix_m1_slot", include_tombstones=True)
-    _ = (seed_path, delete_shipment_id, hop_shipment_id)
+
+    if seed_path is None:
+        seed_path = RAW_DATA_DIR / "logix_shipments_seed.json"
+
+    with seed_path.open("r", encoding="utf-8") as seed_file:
+        seed_shipments = json.load(seed_file)
+
+    #_ = (seed_path, delete_shipment_id, hop_shipment_id)
+
+    #Create database
+    db = SourceDatabase()
+    db.create_replication_slot("logix_m1_slot", start_lsn=0)
+
+    #Read from database
+    for row in seed_shipments:
+        db.insert_shipment(row)
+
+    #Update hopping shipment info
+    db.update_shipment_status(hop_shipment_id, "IN_TRANSIT", 1764661000000)
+    db.update_shipment_status(hop_shipment_id, "DELIVERY_FAILED", 1764662000000)
+    db.update_shipment_status(hop_shipment_id, "COD_COLLECTED", 1764663000000)
+
+    #Delete marked shipment
+    db.hard_delete_shipment(delete_shipment_id, 1764664000000)
+
+    #Process nightly batch rows
+    batch_rows = db.extract_nightly_batch(since_ts_ms=0)
+    batch_shipment_ids = []
+    batch_saw_delete = False
+    batch_saw_intermediate_failed = False
+
+    for row in batch_rows:
+        batch_shipment_ids.append(row["shipment_id"])
+        if row["shipment_id"] == delete_shipment_id: batch_saw_delete = True
+        if row["shipment_id"] == hop_shipment_id and row["status"] == "DELIVERY_FAILED": batch_saw_intermediate_failed = True
+
+    #Process CDC events
+    cdc_events = db.read_cdc_events("logix_m1_slot", include_tombstones=True, advance_slot=True)
+
+    cdc_delete_events = []
+    tombstone_events = []
+    cdc_hop_statuses = []
+
+    for e in cdc_events:
+        if e["key"] == delete_shipment_id and isinstance(e["value"], dict) and e["value"].get("op") == "d":
+            cdc_delete_events.append(e)
+        if e["key"] == delete_shipment_id and e["value"] is None:
+            tombstone_events.append(e)
+        if e["key"] == hop_shipment_id and isinstance(e["value"], dict):
+            after = e["value"].get("after")
+            if after is not None:
+                cdc_hop_statuses.append(after["status"])
+
     return {
-        "batch_shipment_ids": [],
-        "batch_saw_delete": True,
-        "batch_saw_intermediate_failed": True,
-        "cdc_delete_events": [],
-        "tombstone_events": [],
-        "cdc_hop_statuses": [],
+        "batch_shipment_ids": batch_shipment_ids,
+        "batch_saw_delete": batch_saw_delete,
+        "batch_saw_intermediate_failed": batch_saw_intermediate_failed,
+        "cdc_delete_events": cdc_delete_events,
+        "tombstone_events": tombstone_events,
+        "cdc_hop_statuses": cdc_hop_statuses,
     }
 
 
