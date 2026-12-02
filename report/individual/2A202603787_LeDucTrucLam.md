@@ -24,9 +24,11 @@ Dẫn đến code `../../lab/src/template.py` và log đã tạo trong `../../la
 
 ### M1 — Delete Visibility
 
-Ghi hành vi quan sát được, lệnh kiểm tra, commit và đường dẫn log. Giải thích bằng kết quả của bạn: Batch không thấy LX-DEL-001 và DELIVERY_FAILED; CDC có delete, tombstone và đủ trạng thái trung gian.
-
 **Commit:** 1f659dfa20571a67080646af064b28e39fa23ac1
+
+**Test:** python lab/tools/test_lab.py lab/tests/autograder -k m1
+
+**Log:** [pytest-core.txt](../../lab/results/pytest-core.txt)
 
 Night Batch chỉ nhận thấy được kết quả cuối cùng của dữ liệu sau khi sửa đổi (COD_COLLECTED), không nhìn được các dữ liệu sửa đổi trước đó (như IN_TRANSIT, DELIVERY_FAILED). Batch cũng không ghi nhận dữ liệu LX-DEL-001 đã xoá do dữ liệu này không còn tồn tại trong batch.
 
@@ -34,9 +36,11 @@ Trong khi đó CDC log nhìn thấy được lịch sử thay đổi của dữ 
 
 ### M2 — Transactional Outbox
 
-Ghi hành vi quan sát được, lệnh kiểm tra, commit và đường dẫn log. Giải thích bằng kết quả của bạn: Ghi thành công có cả hai bảng; khi lỗi cả hai bảng rỗng; routing đúng topic, key và headers.
-
 **Commit:** 46a69efbbfa110b9907b9972101e43545939237d
+
+**Test:** python lab/tools/test_lab.py lab/tests/autograder -k m2
+
+**Log:** [pytest-core.txt](../../lab/results/pytest-core.txt)
 
 Sau khi ghi thành công (hàm trả True), bảng chứa dữ liệu thô (bảng order) có nhận 1 record với dữ liệu mới insert, đồng thời bảng outbox event cũng ghi nhận 1 record ghi lại sự kiện insert đấy với aggregate ID là ID của dữ liệu.
 
@@ -44,9 +48,22 @@ Ngược lại, khi ghi thất bại, hàm throw ra lỗi RuntimeError ngay tron
 
 ### M3 — Crash-and-Replay Proof
 
-Ghi hành vi quan sát được, lệnh kiểm tra, commit và đường dẫn log. Giải thích bằng kết quả của bạn: Merge sau replay khớp golden: 5 dòng, 2.650.000 đồng và cùng SHA-256. Append từ 12 lên 16 dòng khi replay 4 thông điệp.
+Commit: 57319104eed10928aee570d13277cd1767c58c6e
 
+**Test:** python lab/tools/test_lab.py lab/tests/autograder -k m3
 
+**Log:** [pytest-core.txt](../../lab/results/pytest-core.txt)
+
+| Lượt chạy                  | Số dòng | Tổng COD (VND) | Trường lấy SHA-256       |
+|----------------------------|--------:|---------------:|--------------------------|
+| Merge không crash (golden) |       5 |      2.650.000 | `golden_sha256`          |
+| Merge có crash và replay   |       5 |      2.650.000 | `merge_sha256`           |
+| Append không crash         |      12 |      7.850.000 | `append_baseline_sha256` |
+| Append có crash và replay  |      16 |     10.900.000 | `append_sha256`          |
+
+Trong cùng 1 bộ sự kiện với chung 1 key, merge sử dụng shipment_id để cập nhật trạng thái của đơn hàng, và mã LSN để kiểm tra thứ tự các sự kiện như thêm, sửa, xoá. Nếu có khác biệt sẽ chạy lệnh UPDATE để sửa đúng.
+
+Trong khi đó append chỉ thuần thêm các record vào mà không kiểm tra tình trạng đơn hàng hay tình trạng sửa và xoá, dẫn đến append luôn cả những record vốn là để sửa record khác
 
 ### M4 — Replication Slot Hygiene
 
@@ -77,3 +94,5 @@ Sử dụng công cụ Codex nhằm mục đích tra soát độ chính xác (kh
 ## 7. Tài liệu tham khảo
 
 Liệt kê nguồn và phần tham khảo, hoặc ghi không dùng nguồn ngoài.
+
+Không dùng nguồn ngoài
