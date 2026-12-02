@@ -1,6 +1,6 @@
 """LAB 18 Starter Template — Day 18: Data Pipelines (LogiX-VN Zero-Key Edition).
 
-Complete the 7 numbered TODO functions across the 5 Core Milestones:
+Complete the 7 numbered to do functions across the 5 Core Milestones:
 - Milestone 1 (Core): run_delete_visibility_drill
 - Milestone 2 (Core): write_order_and_outbox_atomic, route_outbox_event
 - Milestone 3 (Core — Primary Grading Proof): consume_batch_with_sink, run_crash_and_replay_proof
@@ -37,7 +37,7 @@ def run_delete_visibility_drill(
     delete_shipment_id: str = "LX-DEL-001",
     hop_shipment_id: str = "LX-HOP-001",
 ) -> Dict[str, Any]:
-    """TODO 1: Demonstrate that nightly batch misses hard-delete & intermediate states,
+    """
     while log-based CDC emits intermediate updates, delete event (op='d'), and tombstone (value=None).
 
     Expected return keys:
@@ -180,19 +180,6 @@ def consume_batch_with_sink(
     sink: CodSinkTable,
     crash_after_n: Optional[int] = None,
 ) -> int:
-    """TODO 4: Consume uncommitted messages from `broker` (in LSN order via `poll_ordered_by_lsn`)
-    and apply them to `sink` using at-least-once semantics (write sink BEFORE committing offset).
-
-    Requirements:
-        1. Safely skip tombstone records (`msg.value is None`).
-
-
-        4. If `crash_after_n` is set and processed_count == crash_after_n:
-           raise SimulatedCrashError(...) BEFORE committing offsets!
-        5. After the batch completes without crashing, commit the next offset (`msg.offset + 1`)
-           for every touched partition.
-        6. Return number of processed messages.
-    """
 
     messages = broker.poll_ordered_by_lsn(topic=topic, group_id=group_id)
 
@@ -203,6 +190,7 @@ def consume_batch_with_sink(
         prev = max_offset_by_partition.get(msg.partition, msg.offset)
         max_offset_by_partition[msg.partition] = max(prev, msg.offset)
 
+        #1. Safely skip tombstone records (`msg.value is None`).
         if msg.value is None: processed_count += 1
         else:
             op = msg.value["op"]
@@ -244,12 +232,20 @@ def consume_batch_with_sink(
 
             processed_count += 1
 
+        """
+        4. If `crash_after_n` is set and processed_count == crash_after_n:
+           raise SimulatedCrashError(...) BEFORE committing offsets!
+        """
         if crash_after_n is not None and crash_after_n == processed_count:
             raise SimulatedCrashError()
 
+    """
+    5. After the batch completes without crashing, commit the next offset (`msg.offset + 1`) for every touched partition.
+    """
     for partition, highest_offset in max_offset_by_partition.items():
         broker.commit_offset(topic, group_id, partition, highest_offset + 1)
 
+    #6. Return number of processed messages.
     return processed_count
 
 
@@ -257,7 +253,7 @@ def run_crash_and_replay_proof(
     events_path: Optional[Path] = None,
     crash_after_n: int = 4,
 ) -> Dict[str, Any]:
-    """TODO 5: Run the primary LAB 18 grading proof on `raw-data/logix_cod_events.jsonl`:
+    """
     1. Golden Run (Merge Sink, no crash) -> golden_count, golden_total_cod_vnd, golden_sha256
     2. Crash-and-Replay on Merge Sink (crash after `crash_after_n` msgs before offset commit,
        catch SimulatedCrashError, then replay from prior uncommitted offsets) -> merge_* metrics
@@ -375,8 +371,7 @@ def check_schema_evolution_backward(
     subject: str,
     candidate_schema: Dict[str, Any],
 ) -> Dict[str, Any]:
-    """TODO 7: Validate `candidate_schema` against the latest registered schema under BACKWARD compatibility.
-
+    """
     BACKWARD rules (new consumer reading old producer data):
         - If no previous schema exists for `subject`: compatible=True, register and return.
         - Adding a new field WITH a `"default"` key (or `required=False` with default): ALLOWED.
