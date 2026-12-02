@@ -48,7 +48,7 @@ Ngược lại, khi ghi thất bại, hàm throw ra lỗi RuntimeError ngay tron
 
 ### M3 — Crash-and-Replay Proof
 
-Commit: 57319104eed10928aee570d13277cd1767c58c6e
+**Commit:** 57319104eed10928aee570d13277cd1767c58c6e
 
 **Test:** python lab/tools/test_lab.py lab/tests/autograder -k m3
 
@@ -69,9 +69,21 @@ Trong khi đó append chỉ thuần thêm các record vào mà không kiểm tra
 
 Ghi hành vi quan sát được, lệnh kiểm tra, commit và đường dẫn log. Giải thích bằng kết quả của bạn: Lag vượt 32.768 byte; heartbeat đưa lag về 0; drop slot và reclaim đưa retained WAL về 0.
 
+**Commit:** f07ded5819882f18cb65d573371192c53d56879b
+
+**Test:** python lab/tools/test_lab.py lab/tests/autograder -k m4
+
+**Log:** [pytest-core.txt](../../lab/results/pytest-core.txt)
+
+Sau khi kết nối bị tạm dừng, 12 bản ghi nhiễu với kích cỡ 4096 bytes mỗi bản ghi được ghi vào database. Tổng cộng có 49152 bytes được ghi trong lúc tạm dừng, vượt quá số threshold để trigger 
+
 ### M5 — Schema Evolution BACKWARD
 
 Ghi hành vi quan sát được, lệnh kiểm tra, commit và đường dẫn log. Giải thích bằng kết quả của bạn: v1 và v2 được chấp nhận; v3 và v4 bị từ chối với lý do và tên trường cụ thể.
+
+v1 là phiên bản schema mới, lúc này chưa có schema nào tồn tại trước đó nên được tạo luôn mà không cần kiểm tra. v2 chỉ thêm 1 trường là "cod_fee_vnd" nên không xung đột gì với các trường khác, và field này cũng đáp ứng yêu cầu là trường bắt buộc có default nên được chấp nhận.
+
+Trong khi đó, v3 thêm trường bắt buộc là "customs_clearance_code" nhưng lại không có giá trị default nên bị từ chối. Còn v4 thì xung đột kiểu dữ liệu ở trường "cod_amount_vnd" (kiểu cũ int, kiểu mới string) nên cũng bị từ chối.
 
 ### Tham khảo Docker/dbt (tùy chọn, không cộng điểm)
 
@@ -87,9 +99,9 @@ Ghi lỗi thực tế, cách tái hiện, sửa đổi và kiểm tra lại.
 
 ## 6. Tự đánh giá và sử dụng AI
 
-Hoàn thành tất cả các checkpoint theo rubric, điểm có thể thấp hơn mức tối đa do lỗi câu từ diễn đạt trong báo cáo.
+Tất cả các checkpoint theo rubric đã hoàn thành, điểm có thể thấp hơn mức tối đa do lỗi câu từ diễn đạt trong báo cáo.
 
-Sử dụng công cụ Codex nhằm mục đích tra soát độ chính xác (khớp với CP) và cách trình bày các đoạn code trong `template.py` được viết bằng tay (không dùng AI viết code hộ), hoặc giải đáp những chỗ không hiểu ở Milestone 5 phần so sánh các trường.
+Sử dụng công cụ Codex nhằm mục đích tra soát độ chính xác (khớp với CP) và cách trình bày các đoạn code trong `template.py` được viết bằng tay (không dùng AI viết code hộ), hoặc giải đáp những chỗ chưa hiểu ở các bài test và dữ liệu, phục vụ quá trình tự viết báo cáo.
 
 ## 7. Tài liệu tham khảo
 
