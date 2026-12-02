@@ -36,11 +36,17 @@ Trong khi đó CDC log nhìn thấy được lịch sử thay đổi của dữ 
 
 Ghi hành vi quan sát được, lệnh kiểm tra, commit và đường dẫn log. Giải thích bằng kết quả của bạn: Ghi thành công có cả hai bảng; khi lỗi cả hai bảng rỗng; routing đúng topic, key và headers.
 
+**Commit:** 46a69efbbfa110b9907b9972101e43545939237d
 
+Sau khi ghi thành công (hàm trả True), bảng chứa dữ liệu thô (bảng order) có nhận 1 record với dữ liệu mới insert, đồng thời bảng outbox event cũng ghi nhận 1 record ghi lại sự kiện insert đấy với aggregate ID là ID của dữ liệu.
+
+Ngược lại, khi ghi thất bại, hàm throw ra lỗi RuntimeError ngay trong transaction. Transaction bị lỗi sẽ rollback lại các thao tác đã làm trước đó, do vậy mà cả 2 bảng order và outbox event đều không có dữ liệu.
 
 ### M3 — Crash-and-Replay Proof
 
 Ghi hành vi quan sát được, lệnh kiểm tra, commit và đường dẫn log. Giải thích bằng kết quả của bạn: Merge sau replay khớp golden: 5 dòng, 2.650.000 đồng và cùng SHA-256. Append từ 12 lên 16 dòng khi replay 4 thông điệp.
+
+
 
 ### M4 — Replication Slot Hygiene
 
