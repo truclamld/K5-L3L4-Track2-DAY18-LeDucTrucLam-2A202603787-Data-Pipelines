@@ -8,7 +8,7 @@
 - MSSV: 2A202603787
 - Lớp: L3L4 - Track 2
 - Repo bài nộp: https://github.com/truclamld/K5-L3L4-Track2-DAY18-LeDucTrucLam-2A202603787-Data-Pipelines
-- Commit được nộp:
+- Commit được nộp: 4be7bf630fe8791b5e6a10fdf7c0e475d9c2d4e1 (không tính commit điền phần này)
 - Python, hệ điều hành và phiên bản dependency thực tế: Python 3.13.9, macOS, pytest 8.4.2
 
 ## 2. Tóm tắt cách làm
