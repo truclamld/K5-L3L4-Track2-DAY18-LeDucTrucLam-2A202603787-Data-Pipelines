@@ -13,10 +13,7 @@
 
 ## 2. Tóm tắt cách làm
 
-Mô tả luồng CDC → outbox → sink, bốn lượt đối chứng crash/replay và các checkpoint đã hoàn thành của Lab 18. Nêu giới hạn mô phỏng SQLite/Kafka/WAL cục bộ.
-
 Trong CDC, các quy trình thay đổi nội dung dữ liệu được ghi lại đầy đủ, ví dụ như tình trạng hàng hoá trong dữ liệu hàng hoá thô có sẵn. Ở outbox, các dữ liệu được ghi trong 1 transaction database nhằm đảm bảo quá trình insert dữ liệu được ổn định trước khi commit và khả năng rollback nếu xảy ra lỗi. Các sự kiện trong outbox được định tuyến bằng aggregate ID, 1 ID gom toàn bộ các sự kiện của 1 shipment ID.
-
 
 ## 3. Kết quả và bằng chứng
 
@@ -75,9 +72,19 @@ Ghi hành vi quan sát được, lệnh kiểm tra, commit và đường dẫn l
 
 **Log:** [pytest-core.txt](../../lab/results/pytest-core.txt)
 
-Sau khi kết nối bị tạm dừng, 12 bản ghi nhiễu với kích cỡ 4096 bytes mỗi bản ghi được ghi vào database. Tổng cộng có 49152 bytes được ghi trong lúc tạm dừng, vượt quá số threshold để trigger 
+Sau khi kết nối bị tạm dừng, 12 bản ghi nhiễu với kích cỡ 4096 bytes mỗi bản ghi được ghi vào database. Tổng cộng có 49152 bytes được ghi trong lúc tạm dừng, vượt quá số threshold để trigger báo động lag.
+
+Khi kết nối hồi phục, heartbeat giúp vị trí xác nhận tiến đến bản ghi nhiễu cuối cùng và ghi 1 bản ghi xác nhận ở sau bản ghi nhiễu đó. LSN được cập nhật theo vị trí heartbeat, giúp đưa lag về 0.
+
+Trong khi đó, drop_replication_slot xoá toàn bộ dữ liệu trong slot replication hiện tại (bao gồm dữ liệu nhiễu), rồi reclaim_wal khôi phục lại phần WAL đã bị dữ liệu nhiễu sử dụng dựa trên LSN của dữ liệu nhiễu đó.
 
 ### M5 — Schema Evolution BACKWARD
+
+**Commit:** d2e98c46ee117bf767d0bcb0899265eafe8bd565
+
+**Test:** python lab/tools/test_lab.py lab/tests/autograder -k m5
+
+**Log:** [pytest-core.txt](../../lab/results/pytest-core.txt)
 
 Ghi hành vi quan sát được, lệnh kiểm tra, commit và đường dẫn log. Giải thích bằng kết quả của bạn: v1 và v2 được chấp nhận; v3 và v4 bị từ chối với lý do và tên trường cụ thể.
 
@@ -93,9 +100,13 @@ Không thực hiện
 
 Chọn một quyết định ảnh hưởng kết quả, giải thích đầu vào/đầu ra và đánh đổi. Phân biệt khái niệm production với phần engine mô phỏng.
 
+Trong phần M1, hệ thống CDC dựa trên log được lựa chọn là công cụ chuẩn để theo dõi quá trình thay đổi của dữ liệu đơn hàng. Nếu batch chỉ đọc dữ liệu ngay thời điểm query, CDC theo dõi các chuỗi sự kiện thay đổi dữ liệu như sửa hay xoá, ví dụ như việc CDC tìm ra lịch sử chỉnh sửa tình trạng của 1 đơn hàng (từ DELIVERY_FAILED thành COD_COLLECTED).
+
+Đánh đổi lại là hệ thống CDC phức tạp hơn nên không phù hợp nếu chỉ cần xem tình trạng hiện tại của database mà không cần xem lịch sử thay đổi.
+
 ## 5. Khó khăn và cách xử lý
 
-Ghi lỗi thực tế, cách tái hiện, sửa đổi và kiểm tra lại.
+Trong Milestone 5, mặc dù mình đã làm theo đúng hướng dẫn trong folder docs, quá trình chạy test vẫn bị lỗi. Mình kiểm tra thì phát hiện lỗi xảy ra do dòng `field.get("required", False)` khiến cho phần kiểm tra tương thích bị ngược thành field không bắt buộc phải có giá trị default. Mình sửa lại cho đúng yêu cầu thành `field.get("required", True)` và tool test đã pass.
 
 ## 6. Tự đánh giá và sử dụng AI
 
@@ -104,7 +115,5 @@ Tất cả các checkpoint theo rubric đã hoàn thành, điểm có thể th�
 Sử dụng công cụ Codex nhằm mục đích tra soát độ chính xác (khớp với CP) và cách trình bày các đoạn code trong `template.py` được viết bằng tay (không dùng AI viết code hộ), hoặc giải đáp những chỗ chưa hiểu ở các bài test và dữ liệu, phục vụ quá trình tự viết báo cáo.
 
 ## 7. Tài liệu tham khảo
-
-Liệt kê nguồn và phần tham khảo, hoặc ghi không dùng nguồn ngoài.
 
 Không dùng nguồn ngoài
