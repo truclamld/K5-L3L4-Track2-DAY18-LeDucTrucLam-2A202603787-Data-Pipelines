@@ -61,8 +61,6 @@ def run_delete_visibility_drill(
     with seed_path.open("r", encoding="utf-8") as seed_file:
         seed_shipments = json.load(seed_file)
 
-    #_ = (seed_path, delete_shipment_id, hop_shipment_id)
-
     #Create database
     db = SourceDatabase()
     db.create_replication_slot("logix_m1_slot", start_lsn=0)
@@ -127,16 +125,28 @@ def write_order_and_outbox_atomic(
     event_type: str = "ShipmentCreated",
     fail_after_order: bool = False,
 ) -> bool:
-    """TODO 2: Insert order into `cod_shipments` and outbox record into `outbox_events`
+    """
     inside ONE atomic SQLite transaction (`with db.transaction():`).
 
     If `fail_after_order=True`, raise RuntimeError AFTER inserting the order and BEFORE
     inserting the outbox record so the transaction rolls back BOTH writes.
     Return True on commit.
     """
-    # TODO 2: Replace placeholder with atomic transaction implementation.
-    _ = (db, order, event_id, event_type, fail_after_order)
-    return False
+
+    #Insert order and raise error if failed (so transaction can rollback)
+    with db.transaction():
+        db.insert_shipment(order)
+        if fail_after_order: raise RuntimeError("Simulated mid-tx failure")
+
+        db.insert_outbox_event(
+            {"id": event_id,
+             "aggregatetype": "Shipment",
+             "aggregateid": order["shipment_id"],
+             "type": event_type,
+             "payload": order}
+        )
+
+    return True
 
 
 def route_outbox_event(
@@ -152,9 +162,12 @@ def route_outbox_event(
         - Kafka message value: parsed JSON dict from outbox_record["payload"]
         - Headers: {"event_id": outbox_record["id"], "event_type": outbox_record["type"]}
     """
-    # TODO 3: Replace placeholder with broker.produce(...) call using Outbox Event Router rules.
-    _ = (outbox_record, topic_prefix)
-    return broker.produce("placeholder.topic", key="placeholder", value=None)
+
+    topic = f"{topic_prefix}.outbox.event.{outbox_record['aggregatetype']}"
+    kafka_msg_key = str(outbox_record["aggregateid"])
+    kafka_msg_value = json.loads(outbox_record["payload"])
+    return broker.produce(topic=topic, key=kafka_msg_key, value=kafka_msg_value, headers={"event_id": outbox_record["id"], "event_type": outbox_record["type"]})
+
 
 
 # =============================================================================
