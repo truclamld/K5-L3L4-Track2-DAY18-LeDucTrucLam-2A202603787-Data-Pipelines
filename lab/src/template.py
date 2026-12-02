@@ -391,35 +391,36 @@ def check_schema_evolution_backward(
         - reasons: List[str]
     """
 
-
-    compatible = False
-    registered_version = None
     breaking_fields = []
     reasons = []
 
     prev_schema = registry.get_latest_schema(subject)
     if prev_schema is None:
-        ver = registry.register_raw(subject, candidate_schema)
-        registered_version = 1
-        compatible = True
+        pass
     else:
         prev_fields = {field["name"]: field for field in prev_schema["fields"]}
         candidate_fields = {field["name"]: field for field in candidate_schema["fields"]}
 
-        for field in candidate_fields:
-            #Unrequired
-            if field["name"] not in prev_fields and field.get("required", False) and "default" not in field:
-                breaking_fields.append(field["name"])
+        for name, field in candidate_fields.items():
+            if name not in prev_fields:
+                if field.get("required", True) and "default" not in field:
+                    breaking_fields.append(name)
+                    reasons.append(f"New required field '{name}' has no default.")
+            else:
+                old_type = prev_fields[name].get("type")
+                new_type = field.get("type")
+                if new_type != old_type:
+                    breaking_fields.append(name)
+                    reasons.append(
+                        f"Field '{name}' changed type from {old_type!r} to {new_type!r}."
+                    )
 
-            #Type mismatch in old and new fields
-            if field["name"] in prev_fields and field.get("type") != prev_fields["name"].get("type"):
-                breaking_fields.append(field["name"])
+    compatible = True if len(breaking_fields) == 0 else False
+    if compatible:
+        registered_version = registry.register_raw(subject, candidate_schema)
+    else:
+        registered_version = None
 
-
-
-
-    # TODO 7: Implement BACKWARD compatibility check.
-    _ = (registry, subject, candidate_schema)
     return {
         "compatible": compatible,
         "registered_version": registered_version,
